@@ -1,0 +1,19 @@
+﻿# Antigravity Rules: Offline-First Exam & Lab Code Evaluator
+
+## Architecture & Stack Constraints
+- **100% Offline Local AI**: All LLM and embedding requests must go exclusively to local Ollama at `http://localhost:11434` (`phi3:mini` for generation/hints/grading, `nomic-embed-text` for embeddings). Never add cloud LLM APIs or telemetry.
+- **Lightweight Stack**: Backend is strictly Python FastAPI (`main.py`) + local subprocess sandbox (`sandbox.py`). Frontend is strictly a single file (`static/index.html`) using Tailwind CSS CDN and vanilla JavaScript.
+- **Forbidden Dependencies**: Do NOT introduce React, Node.js, npm, Vite, ChromaDB, LangChain, or Docker.
+- **Vector Store**: Persist PDF chunks (500-char segments via `pypdf`) and embeddings in `./data/vectors.json`, computing retrieval via `numpy` cosine similarity (<50 MB RAM overhead).
+
+## Execution & Sandbox Safety
+- **Windows 11 Subprocess Sandbox**: Execute untrusted Python, Java, and C code only inside `tempfile.TemporaryDirectory()` with a strict 5-second `subprocess.run` timeout.
+- **Language Handling**:
+  - Python: execute with `sys.executable`.
+  - Java: auto-detect `public class <Name>` (fallback `Main.java`), compile with `javac`, run with `java`.
+  - C: compile with `gcc main.c -o main.exe`, run `main.exe`.
+- **Pedagogical Hints**: `/hint` must provide Level 1 (conceptual), Level 2 (bug focus), or Level 3 (pseudocode) guidance without revealing complete working solution code.
+
+## Agent Workflow Rules
+- Do not run `pip install` or start long-running background server processes during automated generation unless explicitly requested by the user.
+- Keep `static/index.html` functional in GitHub Pages Preview Mode when the local FastAPI backend is unreachable.

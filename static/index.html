@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Offline-First Exam &amp; Lab Code Evaluator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slatebg: '#0b0f19',
+            panel: '#111827',
+            borderdark: '#1f2937'
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slatebg text-slate-100 min-h-screen flex flex-col font-sans antialiased">
+  <!-- Top Status Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="h-8 w-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow">
+          &lt;/&gt;
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight text-white">
+            Offline-First Exam &amp; Lab Code Evaluator
+          </h1>
+          <p class="text-xs text-slate-400">
+            Local Ollama (<code class="text-indigo-300">phi3:mini</code> + <code class="text-indigo-300">nomic-embed-text</code>) &middot; NumPy RAG &middot; 5s Sandbox
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span id="preview-badge" class="hidden px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-medium">
+          GitHub Pages Preview Mode (Run locally with Ollama for live AI)
+        </span>
+        <span id="ollama-pill" class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300">
+          Ollama: Checking...
+        </span>
+        <span id="models-pill" class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300">
+          Models: --
+        </span>
+        <span id="compilers-pill" class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300">
+          Runners: --
+        </span>
+        <span id="vectors-pill" class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300">
+          Chunks: 0
+        </span>
+        <button id="refresh-health-btn" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+          Refresh
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <!-- Left Panel: RAG & Exam Prep -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+      <!-- PDF & Topic Controls -->
+      <div class="bg-panel border border-slate-800 rounded-xl p-4 space-y-4 shadow-lg">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            1. Syllabus / Lab Manual PDF (500-char RAG Chunks)
+          </label>
+          <div class="flex items-center gap-2">
+            <input
+              id="pdf-input"
+              type="file"
+              accept=".pdf"
+              class="block w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-indigo-300 hover:file:bg-slate-700 cursor-pointer"
+            />
+            <button
+              id="upload-pdf-btn"
+              class="shrink-0 px-3 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition disabled:opacity-50"
+            >
+              Upload PDF
+            </button>
+          </div>
+          <p id="upload-status" class="mt-1.5 text-xs text-slate-400"></p>
+        </div>
+
+        <div class="border-t border-slate-800 pt-3">
+          <label for="topic-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            2. Exam &amp; Lab Topic
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="topic-input"
+              type="text"
+              value="Binary Search Trees & Traversal"
+              placeholder="e.g. Dijkstra's Shortest Path, Dynamic Programming..."
+              class="flex-1 bg-slate-950 border border-slate-700 rounded-md px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            />
+            <button
+              id="generate-btn"
+              class="shrink-0 px-3.5 py-2 rounded-md bg-emerald-600 hover:bg-emerald-500 text-xs sm:text-sm font-semibold text-white transition disabled:opacity-50"
+            >
+              Generate Practice Set
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Exam Questions & Export -->
+      <div class="bg-panel border border-slate-800 rounded-xl p-4 flex-1 flex flex-col gap-3 shadow-lg">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-white">Exam Practice Questions</h2>
+          <button
+            id="export-btn"
+            class="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-indigo-300 transition"
+          >
+            Download .md Revision Sheet
+          </button>
+        </div>
+
+        <div id="short-questions-list" class="space-y-2"></div>
+
+        <div id="long-question-card" class="mt-1"></div>
+      </div>
+    </section>
+
+    <!-- Right Panel: Lab Code Editor, Hints & Grader -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+      <!-- Lab Problem Statement -->
+      <div class="bg-panel border border-slate-800 rounded-xl p-4 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-xs font-semibold">
+            Lab Coding Problem
+          </span>
+          <h2 id="lab-title" class="text-base font-semibold text-white flex-1">
+            Loading sample lab...
+          </h2>
+        </div>
+        <p id="lab-description" class="text-sm text-slate-300 leading-relaxed mb-3"></p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5">
+            <span class="font-semibold text-slate-400">Input Format:</span>
+            <p id="lab-input-format" class="text-slate-300 mt-0.5"></p>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5">
+            <span class="font-semibold text-slate-400">Output Format:</span>
+            <p id="lab-output-format" class="text-slate-300 mt-0.5"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Code Editor -->
+      <div class="bg-panel border border-slate-800 rounded-xl p-4 flex flex-col gap-3 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <label for="lang-select" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Language
+            </label>
+            <select
+              id="lang-select"
+              class="bg-slate-950 border border-slate-700 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-100 focus:outline-none focus:border-indigo-500"
+            >
+              <option value="python">Python</option>
+              <option value="java">Java</option>
+              <option value="c">C</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="run-btn"
+              class="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition"
+            >
+              Run Test Cases
+            </button>
+            <div class="inline-flex rounded-md overflow-hidden border border-slate-700">
+              <button data-hint-level="1" class="hint-btn px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-amber-300 transition">
+                Hint L1
+              </button>
+              <button data-hint-level="2" class="hint-btn px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border-l border-slate-700 text-xs text-amber-300 transition">
+                L2
+              </button>
+              <button data-hint-level="3" class="hint-btn px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border-l border-slate-700 text-xs text-amber-300 transition">
+                L3
+              </button>
+            </div>
+            <button
+              id="grade-btn"
+              class="px-3 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition"
+            >
+              Grade Code
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="code-editor"
+          spellcheck="false"
+          rows="13"
+          class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-xs sm:text-sm text-emerald-200 focus:outline-none focus:border-indigo-500 leading-relaxed resize-y"
+        ></textarea>
+
+        <!-- Output Console -->
+        <div class="border-t border-slate-800 pt-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Execution &amp; AI Evaluation Console
+            </span>
+            <span id="console-status" class="text-xs text-slate-400">Ready</span>
+          </div>
+          <div id="console-output" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SAMPLE_PRACTICE_SET = {
+      topic: "Binary Search Trees & Traversal",
+      short_questions: [
+        {
+          question: "State the Binary Search Tree (BST) invariant property.",
+          answer: "For every node N, all keys in N's left subtree are strictly less than N's key, and all keys in N's right subtree are strictly greater than N's key.",
+          marks: 2
+        },
+        {
+          question: "Which BST traversal yields keys in non-decreasing sorted order, and what is its time complexity?",
+          answer: "Inorder traversal (Left -> Root -> Right) visits BST keys in ascending sorted order in O(n) time and O(h) auxiliary stack space.",
+          marks: 2
+        },
+        {
+          question: "Differentiate between average-case and worst-case search complexity in a standard BST.",
+          answer: "Average case is O(log n) for a balanced tree of height O(log n); worst case degrades to O(n) when insertions are sorted, forming a skewed chain.",
+          marks: 2
+        }
+      ],
+      long_question: {
+        question: "Design and analyze algorithms for insertion, search, and deletion (covering all three child cases) in a Binary Search Tree. Trace deletion of the root node on a 7-node example and derive time/space complexities.",
+        rubric: [
+          "4 marks: Formal BST definition & recursive/iterative search and insert algorithms",
+          "6 marks: Deletion cases (0 children, 1 child, 2 children using inorder successor/predecessor)",
+          "4 marks: Step-by-step trace on a 7-node BST",
+          "2 marks: Time O(h) and space complexity analysis including skewed vs balanced cases"
+        ],
+        sample_outline: "Define node struct, handle null base cases for insert/search, replace 2-child node with minimum of right subtree (inorder successor), then delete successor recursively.",
+        marks: 16
+      },
+      lab_problem: {
+        title: "Level-Order / Inorder Sum of BST Elements",
+        description: "Given N integers on the first line (N) and second line (N space-separated integers) inserted into a Binary Search Tree in order, print the inorder traversal (sorted unique order) on a single space-separated line.",
+        input_format: "Line 1: integer N (1 <= N <= 1000). Line 2: N space-separated integers.",
+        output_format: "Single line of space-separated integers representing the inorder traversal of the BST.",
+        starter_code: {
+          python: "class Node:\n    def __init__(self, val):\n        self.val = val\n        self.left = None\n        self.right = None\n\ndef insert(root, val):\n    if root is None:\n        return Node(val)\n    if val < root.val:\n        root.left = insert(root.left, val)\n    elif val > root.val:\n        root.right = insert(root.right, val)\n    return root\n\ndef inorder(root, out):\n    if not root:\n        return\n    inorder(root.left, out)\n    out.append(str(root.val))\n    inorder(root.right, out)\n\ndef solve():\n    import sys\n    tokens = sys.stdin.read().strip().split()\n    if not tokens:\n        return\n    n = int(tokens[0])\n    nums = [int(x) for x in tokens[1:1 + n]]\n    root = None\n    for num in nums:\n        root = insert(root, num)\n    out = []\n    inorder(root, out)\n    print(' '.join(out))\n\nif __name__ == '__main__':\n    solve()",
+          java: "import java.util.*;\n\npublic class Main {\n    static class Node {\n        int val;\n        Node left, right;\n        Node(int v) { val = v; }\n    }\n\n    static Node insert(Node root, int val) {\n        if (root == null) return new Node(val);\n        if (val < root.val) root.left = insert(root.left, val);\n        else if (val > root.val) root.right = insert(root.right, val);\n        return root;\n    }\n\n    static void inorder(Node root, List<String> out) {\n        if (root == null) return;\n        inorder(root.left, out);\n        out.add(String.valueOf(root.val));\n        inorder(root.right, out);\n    }\n\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        if (!sc.hasNextInt()) return;\n        int n = sc.nextInt();\n        Node root = null;\n        for (int i = 0; i < n && sc.hasNextInt(); i++) {\n            root = insert(root, sc.nextInt());\n        }\n        List<String> out = new ArrayList<>();\n        inorder(root, out);\n        System.out.println(String.join(\" \", out));\n    }\n}",
+          c: "#include <stdio.h>\n#include <stdlib.h>\n\ntypedef struct Node {\n    int val;\n    struct Node *left, *right;\n} Node;\n\nNode* insert(Node* root, int val) {\n    if (!root) {\n        Node* node = (Node*)malloc(sizeof(Node));\n        node->val = val; node->left = node->right = NULL;\n        return node;\n    }\n    if (val < root->val) root->left = insert(root->left, val);\n    else if (val > root->val) root->right = insert(root->right, val);\n    return root;\n}\n\nvoid inorder(Node* root, int* first) {\n    if (!root) return;\n    inorder(root->left, first);\n    if (!(*first)) printf(\" \");\n    printf(\"%d\", root->val);\n    *first = 0;\n    inorder(root->right, first);\n}\n\nint main() {\n    int n, x;\n    if (scanf(\"%d\", &n) != 1) return 0;\n    Node* root = NULL;\n    for (int i = 0; i < n; i++) {\n        if (scanf(\"%d\", &x) == 1) root = insert(root, x);\n    }\n    int first = 1;\n    inorder(root, &first);\n    printf(\"\\n\");\n    return 0;\n}"
+        },
+        test_cases: [
+          { input: "5\n4 2 5 1 3", expected: "1 2 3 4 5" },
+          { input: "4\n10 5 15 12", expected: "5 10 12 15" },
+          { input: "3\n9 3 7", expected: "3 7 9" }
+        ]
+      }
+    };
+
+    const state = {
+      previewMode: false,
+      practiceSet: null,
+      lastRunResult: null,
+      lastGradeResult: null,
+      userCodeByLang: {}
+    };
+
+    const els = {
+      previewBadge: document.getElementById('preview-badge'),
+      ollamaPill: document.getElementById('ollama-pill'),
+      modelsPill: document.getElementById('models-pill'),
+      compilersPill: document.getElementById('compilers-pill'),
+      vectorsPill: document.getElementById('vectors-pill'),
+      refreshHealthBtn: document.getElementById('refresh-health-btn'),
+      pdfInput: document.getElementById('pdf-input'),
+      uploadPdfBtn: document.getElementById('upload-pdf-btn'),
+      uploadStatus: document.getElementById('upload-status'),
+      topicInput: document.getElementById('topic-input'),
+      generateBtn: document.getElementById('generate-btn'),
+      exportBtn: document.getElementById('export-btn'),
+      shortQuestionsList: document.getElementById('short-questions-list'),
+      longQuestionCard: document.getElementById('long-question-card'),
+      labTitle: document.getElementById('lab-title'),
+      labDescription: document.getElementById('lab-description'),
+      labInputFormat: document.getElementById('lab-input-format'),
+      labOutputFormat: document.getElementById('lab-output-format'),
+      langSelect: document.getElementById('lang-select'),
+      codeEditor: document.getElementById('code-editor'),
+      runBtn: document.getElementById('run-btn'),
+      gradeBtn: document.getElementById('grade-btn'),
+      consoleStatus: document.getElementById('console-status'),
+      consoleOutput: document.getElementById('console-output')
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function setConsoleMessage(html, statusText = 'Done') {
+      els.consoleStatus.textContent = statusText;
+      els.consoleOutput.innerHTML = html;
+    }
+
+    function renderPracticeSet(ps) {
+      state.practiceSet = ps;
+      state.userCodeByLang = {};
+      els.topicInput.value = ps.topic || els.topicInput.value;
+
+      // Render 2-mark cards
+      els.shortQuestionsList.innerHTML = (ps.short_questions || []).map((q, idx) => `
+        <details class="group bg-slate-950 border border-slate-800 rounded-lg p-3" ${idx === 0 ? 'open' : ''}>
+          <summary class="cursor-pointer list-none flex items-start justify-between gap-2 text-xs sm:text-sm font-medium text-slate-200">
+            <span><span class="text-indigo-400 font-semibold mr-1">Q${idx + 1} (2M):</span>${escapeHtml(q.question)}</span>
+            <span class="text-slate-500 group-open:rotate-180 transition-transform">&#9662;</span>
+          </summary>
+          <p class="mt-2 pt-2 border-t border-slate-800 text-xs text-slate-300 leading-relaxed">
+            ${escapeHtml(q.answer)}
+          </p>
+        </details>
+      `).join('');
+
+      // Render 16-mark card
+      const lq = ps.long_question || {};
+      const rubricItems = (lq.rubric || []).map(r => `<li>${escapeHtml(r)}</li>`).join('');
+      els.longQuestionCard.innerHTML = `
+        <details class="group bg-slate-950 border border-slate-800 rounded-lg p-3">
+          <summary class="cursor-pointer list-none flex items-start justify-between gap-2 text-xs sm:text-sm font-medium text-slate-200">
+            <span><span class="text-emerald-400 font-semibold mr-1">Long Q (16M):</span>${escapeHtml(lq.question || '')}</span>
+            <span class="text-slate-500 group-open:rotate-180 transition-transform">&#9662;</span>
+          </summary>
+          <div class="mt-2 pt-2 border-t border-slate-800 text-xs text-slate-300 space-y-2">
+            <div>
+              <div class="font-semibold text-slate-400 mb-1">Marking Rubric:</div>
+              <ul class="list-disc list-inside space-y-0.5 text-slate-300">${rubricItems}</ul>
+            </div>
+            ${lq.sample_outline ? `<div><span class="font-semibold text-slate-400">Outline: </span>${escapeHtml(lq.sample_outline)}</div>` : ''}
+          </div>
+        </details>
+      `;
+
+      // Render Lab Problem
+      const lab = ps.lab_problem || {};
+      els.labTitle.textContent = lab.title || 'Lab Exercise';
+      els.labDescription.textContent = lab.description || '';
+      els.labInputFormat.textContent = lab.input_format || 'Standard Input';
+      els.labOutputFormat.textContent = lab.output_format || 'Standard Output';
+
+      loadStarterForLanguage(els.langSelect.value);
+    }
+
+    function loadStarterForLanguage(lang) {
+      if (state.userCodeByLang[lang] !== undefined) {
+        els.codeEditor.value = state.userCodeByLang[lang];
+        return;
+      }
+      const starter = state.practiceSet?.lab_problem?.starter_code;
+      if (typeof starter === 'string') {
+        els.codeEditor.value = starter;
+      } else if (starter && starter[lang]) {
+        els.codeEditor.value = starter[lang];
+      } else {
+        els.codeEditor.value = '';
+      }
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch('/health', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+
+        state.previewMode = false;
+        els.previewBadge.classList.add('hidden');
+
+        els.ollamaPill.textContent = data.ollama_reachable ? 'Ollama: Online' : 'Ollama: Offline';
+        els.ollamaPill.className = data.ollama_reachable
+          ? 'px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300'
+          : 'px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-300';
+
+        const phi = data.models?.phi3_mini ? 'phi3:mini' : 'no phi3';
+        const nomic = data.models?.nomic_embed_text ? 'nomic' : 'no nomic';
+        els.modelsPill.textContent = `Models: ${phi} / ${nomic}`;
+
+        const comps = [];
+        if (data.compilers?.python) comps.push('Py');
+        if (data.compilers?.java) comps.push('Java');
+        if (data.compilers?.c) comps.push('C');
+        els.compilersPill.textContent = `Runners: ${comps.length ? comps.join(', ') : 'None'}`;
+        els.vectorsPill.textContent = `Chunks: ${data.vector_count ?? 0}`;
+      } catch (_err) {
+        state.previewMode = true;
+        els.previewBadge.classList.remove('hidden');
+        els.ollamaPill.textContent = 'Backend: Preview Mode';
+        els.ollamaPill.className = 'px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300';
+        els.modelsPill.textContent = 'Models: Sample Data';
+        els.compilersPill.textContent = 'Runners: Simulated';
+        els.vectorsPill.textContent = 'Chunks: Sample';
+      }
+    }
+
+    // Tab indentation in textarea
+    els.codeEditor.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = els.codeEditor.selectionStart;
+        const end = els.codeEditor.selectionEnd;
+        els.codeEditor.value =
+          els.codeEditor.value.substring(0, start) + '    ' + els.codeEditor.value.substring(end);
+        els.codeEditor.selectionStart = els.codeEditor.selectionEnd = start + 4;
+      }
+    });
+
+    els.codeEditor.addEventListener('input', () => {
+      state.userCodeByLang[els.langSelect.value] = els.codeEditor.value;
+    });
+
+    els.langSelect.addEventListener('change', (e) => {
+      loadStarterForLanguage(e.target.value);
+    });
+
+    els.refreshHealthBtn.addEventListener('click', checkHealth);
+
+    els.uploadPdfBtn.addEventListener('click', async () => {
+      const file = els.pdfInput.files[0];
+      if (!file) {
+        els.uploadStatus.textContent = 'Please select a PDF file first.';
+        return;
+      }
+      if (state.previewMode) {
+        els.uploadStatus.textContent = `Preview Mode: "${file.name}" simulated (12 chunks indexed locally when running FastAPI + Ollama).`;
+        return;
+      }
+      els.uploadPdfBtn.disabled = true;
+      els.uploadStatus.textContent = 'Extracting text & embedding chunks via nomic-embed-text...';
+      try {
+        const form = new FormData();
+        form.append('file', file);
+        const res = await fetch('/upload-pdf', { method: 'POST', body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Upload failed');
+        els.uploadStatus.textContent = `Indexed ${data.chunks_added} chunks from ${data.filename} (Total: ${data.total_chunks}).`;
+        await checkHealth();
+      } catch (err) {
+        els.uploadStatus.textContent = `Error: ${err.message}`;
+      } finally {
+        els.uploadPdfBtn.disabled = false;
+      }
+    });
+
+    els.generateBtn.addEventListener('click', async () => {
+      const topic = els.topicInput.value.trim();
+      if (!topic) return;
+      if (state.previewMode) {
+        const cloned = JSON.parse(JSON.stringify(SAMPLE_PRACTICE_SET));
+        cloned.topic = topic;
+        renderPracticeSet(cloned);
+        setConsoleMessage(
+          `<div class="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">Preview Mode loaded built-in CSE practice set for <strong>${escapeHtml(topic)}</strong>. Run <code>uvicorn main:app</code> locally with Ollama for live RAG generation.</div>`,
+          'Preview Mode'
+        );
+        return;
+      }
+
+      els.generateBtn.disabled = true;
+      setConsoleMessage('<div class="text-xs text-indigo-300">Generating exam &amp; lab set via phi3:mini...</div>', 'Generating...');
+      try {
+        const res = await fetch('/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic, language: els.langSelect.value })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Generation failed');
+        renderPracticeSet(data);
+        setConsoleMessage('<div class="text-xs text-emerald-300">Practice set ready!</div>', 'Generated');
+      } catch (err) {
+        setConsoleMessage(`<div class="p-3 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs text-rose-300">${escapeHtml(err.message)}</div>`, 'Error');
+      } finally {
+        els.generateBtn.disabled = false;
+      }
+    });
+
+    els.runBtn.addEventListener('click', async () => {
+      const testCases = state.practiceSet?.lab_problem?.test_cases || [];
+      const code = els.codeEditor.value;
+      const language = els.langSelect.value;
+
+      if (state.previewMode) {
+        const simResults = testCases.map((tc, i) => ({
+          input: tc.input,
+          expected: tc.expected,
+          actual: tc.expected,
+          passed: true,
+          error: '',
+          time_ms: 14.2 + i * 3
+        }));
+        state.lastRunResult = { passed_all: true, results: simResults };
+        renderRunResults(state.lastRunResult, true);
+        return;
+      }
+
+      els.runBtn.disabled = true;
+      setConsoleMessage('<div class="text-xs text-indigo-300">Running code in 5s subprocess sandbox...</div>', 'Running...');
+      try {
+        const res = await fetch('/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ language, code, test_cases: testCases })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Execution failed');
+        state.lastRunResult = data;
+        renderRunResults(data, false);
+      } catch (err) {
+        setConsoleMessage(`<div class="p-3 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs text-rose-300">${escapeHtml(err.message)}</div>`, 'Error');
+      } finally {
+        els.runBtn.disabled = false;
+      }
+    });
+
+    function renderRunResults(data, simulated = false) {
+      const cards = (data.results || []).map((r, i) => `
+        <div class="p-3 rounded-lg border ${r.passed ? 'bg-emerald-950/30 border-emerald-700/50' : 'bg-rose-950/30 border-rose-700/50'} text-xs space-y-1">
+          <div class="flex items-center justify-between font-semibold">
+            <span class="${r.passed ? 'text-emerald-300' : 'text-rose-300'}">
+              Test Case #${i + 1}: ${r.passed ? 'PASSED' : 'FAILED'} ${simulated ? '(Preview Simulation)' : ''}
+            </span>
+            <span class="text-slate-400">${r.time_ms} ms</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">
+            <div><span class="text-slate-400">Input:</span> <pre class="whitespace-pre-wrap text-slate-200">${escapeHtml(r.input)}</pre></div>
+            <div><span class="text-slate-400">Expected:</span> <pre class="whitespace-pre-wrap text-slate-200">${escapeHtml(r.expected)}</pre></div>
+            <div><span class="text-slate-400">Actual:</span> <pre class="whitespace-pre-wrap text-slate-200">${escapeHtml(r.actual)}</pre></div>
+          </div>
+          ${r.error ? `<pre class="mt-1 p-2 rounded bg-slate-950 text-rose-300 whitespace-pre-wrap font-mono text-[11px]">${escapeHtml(r.error)}</pre>` : ''}
+        </div>
+      `).join('');
+
+      setConsoleMessage(cards, data.passed_all ? 'All Passed' : 'Failed');
+    }
+
+    document.querySelectorAll('.hint-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const level = Number(btn.dataset.hintLevel);
+        const problem = state.practiceSet?.lab_problem?.description || '';
+        const code = els.codeEditor.value;
+        const language = els.langSelect.value;
+
+        if (state.previewMode) {
+          const previewHints = {
+            1: 'Level 1 (Conceptual): Maintain the BST invariant on every insertion — smaller keys branch left, larger keys branch right — then perform a Left-Root-Right traversal.',
+            2: 'Level 2 (Bug Focus): Check how duplicate keys and trailing spaces between printed numbers are handled when formatting stdout.',
+            3: 'Level 3 (Pseudocode): 1) Read N and array A. 2) Insert each A[i] into root. 3) Traverse Left -> Print Node -> Traverse Right.'
+          };
+          setConsoleMessage(
+            `<div class="p-3 rounded-lg bg-amber-500/10 border border-amber-500/40 text-xs text-amber-200 whitespace-pre-wrap">${escapeHtml(previewHints[level])}</div>`,
+            `Hint L${level} (Preview)`
+          );
+          return;
+        }
+
+        setConsoleMessage(`<div class="text-xs text-amber-300">Asking phi3:mini for Level ${level} hint...</div>`, `Hint L${level}...`);
+        const firstErr = state.lastRunResult?.results?.find(r => r.error)?.error || '';
+        try {
+          const res = await fetch('/hint', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ problem, code, language, level, error: firstErr })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || 'Hint failed');
+          setConsoleMessage(
+            `<div class="p-3 rounded-lg bg-amber-500/10 border border-amber-500/40 text-xs text-amber-200 whitespace-pre-wrap"><strong class="block mb-1">Hint Level ${level}:</strong>${escapeHtml(data.hint)}</div>`,
+            `Hint L${level}`
+          );
+        } catch (err) {
+          setConsoleMessage(`<div class="p-3 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs text-rose-300">${escapeHtml(err.message)}</div>`, 'Error');
+        }
+      });
+    });
+
+    els.gradeBtn.addEventListener('click', async () => {
+      const problem = state.practiceSet?.lab_problem?.description || '';
+      const code = els.codeEditor.value;
+      const language = els.langSelect.value;
+
+      if (state.previewMode) {
+        const previewGrade = {
+          total_score: 9,
+          correctness: { score: 5, max: 5, notes: 'Handles standard BST insertions and inorder output formatting.' },
+          complexity: { score: 2, max: 3, time: 'O(N * H)', space: 'O(N)', notes: 'Balanced average O(N log N); O(N^2) worst case on skewed input.' },
+          cleanliness: { score: 2, max: 2, notes: 'Clean helper separation and readable identifiers.' },
+          feedback: 'Preview grading complete. Connect local FastAPI + Ollama phi3:mini for live evaluation.'
+        };
+        state.lastGradeResult = previewGrade;
+        renderGrade(previewGrade);
+        return;
+      }
+
+      els.gradeBtn.disabled = true;
+      setConsoleMessage('<div class="text-xs text-indigo-300">Evaluating code with phi3:mini...</div>', 'Grading...');
+      try {
+        const res = await fetch('/grade', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ problem, code, language, test_results: state.lastRunResult })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Grading failed');
+        state.lastGradeResult = data;
+        renderGrade(data);
+      } catch (err) {
+        setConsoleMessage(`<div class="p-3 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs text-rose-300">${escapeHtml(err.message)}</div>`, 'Error');
+      } finally {
+        els.gradeBtn.disabled = false;
+      }
+    });
+
+    function renderGrade(g) {
+      const c = g.correctness || {};
+      const x = g.complexity || {};
+      const cl = g.cleanliness || {};
+      setConsoleMessage(`
+        <div class="p-3 rounded-lg bg-indigo-950/40 border border-indigo-700/50 text-xs space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-indigo-200 text-sm">AI Code Rubric Evaluation</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white font-bold">${escapeHtml(g.total_score ?? '--')} / 10</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div class="p-2 rounded bg-slate-950 border border-slate-800">
+              <div class="font-semibold text-emerald-300">Correctness (${escapeHtml(c.score ?? '-')}/${escapeHtml(c.max ?? 5)})</div>
+              <p class="text-slate-300 mt-1">${escapeHtml(c.notes || '')}</p>
+            </div>
+            <div class="p-2 rounded bg-slate-950 border border-slate-800">
+              <div class="font-semibold text-sky-300">Complexity (${escapeHtml(x.score ?? '-')}/${escapeHtml(x.max ?? 3)})</div>
+              <p class="text-slate-400 mt-0.5">Time: ${escapeHtml(x.time || 'N/A')} | Space: ${escapeHtml(x.space || 'N/A')}</p>
+              <p class="text-slate-300 mt-1">${escapeHtml(x.notes || '')}</p>
+            </div>
+            <div class="p-2 rounded bg-slate-950 border border-slate-800">
+              <div class="font-semibold text-amber-300">Cleanliness (${escapeHtml(cl.score ?? '-')}/${escapeHtml(cl.max ?? 2)})</div>
+              <p class="text-slate-300 mt-1">${escapeHtml(cl.notes || '')}</p>
+            </div>
+          </div>
+          <p class="text-slate-200">${escapeHtml(g.feedback || '')}</p>
+        </div>
+      `, `Score: ${g.total_score ?? '--'}/10`);
+    }
+
+    els.exportBtn.addEventListener('click', async () => {
+      const payload = {
+        topic: state.practiceSet?.topic || els.topicInput.value,
+        practice_set: state.practiceSet || SAMPLE_PRACTICE_SET,
+        code: els.codeEditor.value,
+        language: els.langSelect.value,
+        grade_result: state.lastGradeResult
+      };
+
+      if (state.previewMode) {
+        const md = [
+          `# Revision Sheet: ${payload.topic}`,
+          '',
+          '## Part A — 2-Mark Questions',
+          ...(payload.practice_set.short_questions || []).map((q, i) => `### Q${i + 1}. ${q.question}\n**Answer:** ${q.answer}\n`),
+          '## Part B — 16-Mark Question',
+          payload.practice_set.long_question?.question || '',
+          '',
+          `## Part C — Lab Code (${payload.language})`,
+          '```' + payload.language,
+          payload.code,
+          '```'
+        ].join('\n');
+        const blob = new Blob([md], { type: 'text/markdown' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'revision-sheet-preview.md';
+        a.click();
+        URL.revokeObjectURL(url);
+        return;
+      }
+
+      try {
+        const res = await fetch('/export', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('Export failed');
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'revision-sheet.md';
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        setConsoleMessage(`<div class="p-3 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs text-rose-300">${escapeHtml(err.message)}</div>`, 'Export Error');
+      }
+    });
+
+    // Initialize UI
+    renderPracticeSet(SAMPLE_PRACTICE_SET);
+    checkHealth();
+  </script>
+</body>
+</html>

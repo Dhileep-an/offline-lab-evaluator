@@ -1,0 +1,65 @@
+name: Verify & Deploy Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Syntax check FastAPI & sandbox
+        run: python -m py_compile main.py sandbox.py
+
+      - name: Unit test sandbox.py (Python & C)
+        run: |
+          python - << 'EOF'
+          from sandbox import run_code
+          py_res = run_code("python", "x = input().strip()\nprint(int(x) * 2)", [{"input": "21", "expected": "42"}])
+          assert py_res["passed_all"], f"Python sandbox failed: {py_res}"
+          c_code = '#include <stdio.h>\nint main(){int x; if (scanf("%d", &x) != 1) return 1; printf("%d", x * 2); return 0;}'
+          c_res = run_code("c", c_code, [{"input": "21", "expected": "42"}])
+          assert c_res["passed_all"], f"C sandbox failed: {c_res}"
+          print("All sandbox unit tests passed!")
+          EOF
+
+  deploy-pages:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static frontend artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: static
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
